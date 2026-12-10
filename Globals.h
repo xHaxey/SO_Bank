@@ -1,4 +1,7 @@
 #pragma once
+#include <vector>
+#include <string>
+
 #define NUM_K 2     // liczba kasjerów
 #define NUM_DKB 1   // liczba DKB
 #define NUM_DKI 1   // liczba DKI
@@ -16,3 +19,62 @@
 #define ILOSC_EKH 0.10 // procent osób idących do EKH w jednym dniu
 #define ILOSC_DKB 0.0  // procent osób idących do DKB w jednym dniu
 
+struct Proc
+{
+    int num;
+    std::string path;
+    std::string name;
+};
+
+Proc kasjer = 
+{
+    NUM_K,
+    "./Kasjer",
+    "Kasjer"
+};
+
+Proc dkb =
+{
+    NUM_DKB,
+    "./DKB",
+    "DKB"
+};
+
+Proc dki =
+{
+    NUM_DKI,
+    "./DKI",
+    "DKI"
+};
+
+Proc dkz = 
+{
+    NUM_DKZ,
+    "./DKZ",
+    "DKZ"
+};
+
+Proc ekh =
+{
+    NUM_EKH,
+    "./EKH",
+    "EKH"
+};
+
+Proc biletomat =
+{
+    NUM_B,
+    "./Biletomat",
+    "Biletomat"
+};
+
+static std::vector<Proc*> processes =
+{
+    &kasjer,
+    &dkb,
+    &dki,
+    &dkz,
+    &ekh,
+    &biletomat
+
+};
