@@ -7,39 +7,47 @@
 #include <map>
 #include <vector>
 
-void SpawnProcs();
+void SpawnProcs(ErrorSender& sender, int msgid);
 void TerminateProcs();
-
-ErrorHandler error_handler;
 
 static std::map<std::string, std::vector<int>> live_procs;
 
 int main() 
 {
+    // Inicjalizacja kolejki błędów 
+    ErrorHandler handler;
+    // Inicjalizacja wysyłacza błędów
+    ErrorSender sender(handler.GetQueueId());
+    // Inicjalizacja managera wątków
+    ThreadManager manager(sender);
+
     std::cout << "Jestem Dyrektor: PID: " << getpid() << std::endl;
 
-    SpawnProcs();
-    
-    if (error_handler.HasErrors())
-    {
-        // kill all subprocesses, print errors and exit
-        TerminateProcs();
-        error_handler.PrintErrors();
-        exit(1);
-    }
+    SpawnProcs(sender,handler.GetQueueId());
+
+    // Rozpoczęcie odbierania błędów
+    handler.Start(manager);
 
     while(wait(NULL) > 0)
     {
 
     }
 
+    handler.Stop();
+
+    manager.JoinAll();
+
+    handler.PrintErrors();
+
     std::cout << "KONIEC" << std::endl;
 
     return 0;
 }
 
-void SpawnProcs()
+void SpawnProcs(ErrorSender& sender, int msgid)
 {
+    std::string queueId = std::to_string(msgid);
+    
     for (auto& proc : processes)
     {
         for (int i = 0; i < proc->num; i++)
@@ -48,24 +56,48 @@ void SpawnProcs()
             switch(pid = fork())
             {
                 case 0:
-                    execl(proc->path.c_str(), proc->name.c_str(), NULL);
-                    // TO DO: Handle error here for execl fail
-                    exit(1);
+                {
+                    execl(proc->path.c_str(), proc->name.c_str(), queueId.c_str(), static_cast<char*>(nullptr));
+
+                    int saved_errno = errno;
+
+                    ErrorData data{};
+
+                    snprintf(data.msg, sizeof(data.msg), "Failed to execute process: %s", proc->name.c_str());
+
+                    snprintf(data.type, sizeof(data.type), "PROCESS");
+
+                    data.errno_code = saved_errno;
+                    data.severity = 3;
+                    data.pid = getpid();
+
+                    sender.Send(data);
+
+                    _exit(127);
+                }
                 case -1:
-                    error_handler.AddErrno("Fork", 0);
+                {
+                    int saved_errno = errno;
+
+                    ErrorData data{};
+
+                    snprintf(data.msg, sizeof(data.msg), "Failed to fork process: %s", proc->name.c_str());
+
+                    snprintf(data.type, sizeof(data.type), "PROCESS");
+
+                    data.errno_code = saved_errno;
+                    data.severity = 3;
+                    data.pid = getpid();
+
+                    sender.Send(data);
                     break;
+                }
                 default:
-                    if (live_procs.find(proc->name) != live_procs.end())
-                    {
-                        live_procs.at(proc->name).push_back(pid);
-                    }
-                    else
-                    {
-                        live_procs.insert(std::pair<std::string, std::vector<int>>(proc->name,{}));
-                        live_procs.at(proc->name).push_back(pid);
-                    }
+                {
+                    live_procs[proc->name].push_back(pid);
                     
                     break;
+                }
             }
         }
     }

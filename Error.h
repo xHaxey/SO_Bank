@@ -1,0 +1,77 @@
+#pragma once
+#include <unistd.h>
+#include <string>
+#include <string.h>
+
+constexpr long ERROR_MESSAGE_TYPE = 1;
+constexpr long ERROR_STOP_TYPE = 2;
+
+struct ErrorData
+{
+    char msg[256];
+    char type[16];
+
+    int errno_code;
+    int severity;
+    pid_t pid;
+};
+
+class Error
+{
+public:
+    Error(const ErrorData& data) : m_data(data) {};
+
+    const char* GetMessage() const
+    {
+        return m_data.msg;
+    }
+
+    const char* GetType() const
+    {
+        return m_data.type;
+    }
+
+    int GetErrno() const
+    {
+        return m_data.errno_code;
+    }
+
+    int GetSeverity() const
+    {
+        return m_data.severity;
+    }
+
+    pid_t GetPid() const
+    {
+        return m_data.pid;
+    }
+
+    std::string GetError() const
+    {
+        return "--> " + std::string(m_data.msg) + "\n[" + m_data.type + "]: " + strerror(m_data.errno_code) + "\n";
+    }
+
+private:
+    ErrorData m_data;
+};
+
+
+static void FallbackError(const ErrorData& data)
+{
+    fprintf(stderr,
+        "[PID: %ld] [%.*s] %.*s\n",
+        static_cast<long>(data.pid),
+        static_cast<int>(sizeof(data.type)),
+        data.type,
+        static_cast<int>(sizeof(data.msg)),
+        data.msg
+    );
+
+    if (data.errno_code > 0)
+    {
+        fprintf(stderr,
+            "System error: %s\n",
+            strerror(data.errno_code)
+        );
+    }
+};
