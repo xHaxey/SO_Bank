@@ -1,20 +1,24 @@
 #include "Globals.h"
 #include "ErrorHandler.h"
-#include <unistd.h>
+#include <cerrno>
+#include <csignal>
+#include <cstdio>
 #include <iostream>
+#include <map>
 #include <string>
 #include <sys/wait.h>
-#include <map>
+#include <unistd.h>
 #include <vector>
 
 void SpawnProcs(ErrorSender& sender, int msgid);
-void TerminateProcs();
+void WaitForChildren(ErrorSender& sender);
+void TerminateProcs(ErrorSender& sender);
 
-static std::map<std::string, std::vector<int>> live_procs;
+static std::map<std::string, std::vector<pid_t>> live_procs;
 
-int main() 
+int main()
 {
-    // Inicjalizacja kolejki błędów 
+    // Inicjalizacja kolejki błędów
     ErrorHandler handler;
     // Inicjalizacja wysyłacza błędów
     ErrorSender sender(handler.GetQueueId());
@@ -23,15 +27,12 @@ int main()
 
     std::cout << "Jestem Dyrektor: PID: " << getpid() << std::endl;
 
-    SpawnProcs(sender,handler.GetQueueId());
+    SpawnProcs(sender, handler.GetQueueId());
 
     // Rozpoczęcie odbierania błędów
     handler.Start(manager);
 
-    while(wait(NULL) > 0)
-    {
-
-    }
+    WaitForChildren(sender);
 
     handler.Stop();
 
@@ -47,26 +48,23 @@ int main()
 void SpawnProcs(ErrorSender& sender, int msgid)
 {
     std::string queueId = std::to_string(msgid);
-    
-    for (auto& proc : processes)
+
+    for (const auto& proc : GetStaffProcesses())
     {
-        for (int i = 0; i < proc->num; i++)
+        for (int i = 0; i < proc.num; ++i)
         {
-            int pid = 0;
-            switch(pid = fork())
+            pid_t pid = fork();
+            switch (pid)
             {
                 case 0:
                 {
-                    execl(proc->path.c_str(), proc->name.c_str(), queueId.c_str(), static_cast<char*>(nullptr));
+                    execl(proc.path.c_str(), proc.name.c_str(), queueId.c_str(), static_cast<char*>(nullptr));
 
                     int saved_errno = errno;
 
                     ErrorData data{};
-
-                    snprintf(data.msg, sizeof(data.msg), "Failed to execute process: %s", proc->name.c_str());
-
+                    snprintf(data.msg, sizeof(data.msg), "Failed to execute process: %s", proc.name.c_str());
                     snprintf(data.type, sizeof(data.type), "PROCESS");
-
                     data.errno_code = saved_errno;
                     data.severity = 3;
                     data.pid = getpid();
@@ -80,11 +78,8 @@ void SpawnProcs(ErrorSender& sender, int msgid)
                     int saved_errno = errno;
 
                     ErrorData data{};
-
-                    snprintf(data.msg, sizeof(data.msg), "Failed to fork process: %s", proc->name.c_str());
-
+                    snprintf(data.msg, sizeof(data.msg), "Failed to fork process: %s", proc.name.c_str());
                     snprintf(data.type, sizeof(data.type), "PROCESS");
-
                     data.errno_code = saved_errno;
                     data.severity = 3;
                     data.pid = getpid();
@@ -94,8 +89,7 @@ void SpawnProcs(ErrorSender& sender, int msgid)
                 }
                 default:
                 {
-                    live_procs[proc->name].push_back(pid);
-                    
+                    live_procs[proc.name].push_back(pid);
                     break;
                 }
             }
@@ -103,13 +97,59 @@ void SpawnProcs(ErrorSender& sender, int msgid)
     }
 }
 
-void TerminateProcs()
+void WaitForChildren(ErrorSender& sender)
 {
-    for (auto& cat : live_procs)
+    while (true)
     {
-        for (auto& pid : cat.second)
+        pid_t ended = wait(nullptr);
+        if (ended > 0)
         {
-            kill(pid, 15);
+            continue;
+        }
+
+        if (ended == -1 && errno == EINTR)
+        {
+            continue;
+        }
+
+        if (ended == -1 && errno != ECHILD)
+        {
+            int saved_errno = errno;
+
+            ErrorData data{};
+            snprintf(data.msg, sizeof(data.msg), "Failed while waiting for child processes");
+            snprintf(data.type, sizeof(data.type), "PROCESS");
+            data.errno_code = saved_errno;
+            data.severity = 2;
+            data.pid = getpid();
+
+            sender.Send(data);
+        }
+
+        break;
+    }
+}
+
+void TerminateProcs(ErrorSender& sender)
+{
+    for (const auto& cat : live_procs)
+    {
+        for (pid_t pid : cat.second)
+        {
+            if (kill(pid, SIGTERM) == -1 && errno != ESRCH)
+            {
+                int saved_errno = errno;
+
+                ErrorData data{};
+                snprintf(data.msg, sizeof(data.msg), "Failed to send SIGTERM to %s (PID %ld)",
+                    cat.first.c_str(), static_cast<long>(pid));
+                snprintf(data.type, sizeof(data.type), "SIGNAL");
+                data.errno_code = saved_errno;
+                data.severity = 2;
+                data.pid = getpid();
+
+                sender.Send(data);
+            }
         }
     }
 }

@@ -1,13 +1,15 @@
 #pragma once
 #include "Error.h"
 #include "ThreadManager.h"
+#include <cerrno>
+#include <cstdio>
+#include <cstring>
 #include <iostream>
 #include <sstream>
-#include <errno.h>
-#include <string.h>
+#include <stdexcept>
 #include <string>
-#include <vector>
 #include <sys/msg.h>
+#include <vector>
 
 class ErrorHandler
 {
@@ -57,7 +59,7 @@ public:
         }
 
         m_mutexInitialized = true;
-    };
+    }
 
     ~ErrorHandler()
     {
@@ -90,7 +92,7 @@ public:
                 FallbackError(data);
             }
         }
-    };
+    }
 
     ErrorHandler(const ErrorHandler&) = delete;
     ErrorHandler& operator=(const ErrorHandler&) = delete;
@@ -107,7 +109,11 @@ public:
             return false;
         }
 
-        if (!manager.CreateThread(ErrorHandler::ThreadEntry, this))
+        if (!manager.CreateThread(
+                ErrorHandler::ThreadEntry,
+                this,
+                ErrorHandler::StopEntry,
+                this))
         {
             return false;
         }
@@ -118,11 +124,16 @@ public:
 
     bool Stop()
     {
+        if (!m_running)
+        {
+            return true;
+        }
+
         ErrorMessage message{};
 
         message.type = ERROR_STOP_TYPE;
 
-        int result;
+        int result = 0;
 
         do
         {
@@ -132,9 +143,15 @@ public:
                 sizeof(message.data),
                 0
             );
-        } while( result == -1 && errno == EINTR);
+        } while (result == -1 && errno == EINTR);
 
-        return result == 0;
+        if (result == 0)
+        {
+            m_running = false;
+            return true;
+        }
+
+        return false;
     }
 
     void PrintErrors()
@@ -180,6 +197,15 @@ private:
         handler->ReceiveErrors();
 
         return nullptr;
+    }
+
+    static void StopEntry(void* argument)
+    {
+        ErrorHandler* handler = static_cast<ErrorHandler*>(argument);
+        if (handler != nullptr)
+        {
+            handler->Stop();
+        }
     }
 
     bool LockMutex()

@@ -1,5 +1,7 @@
 #pragma once
 #include "Error.h"
+#include <cerrno>
+#include <cstdio>
 #include <sys/msg.h>
 
 struct ErrorMessage
@@ -11,7 +13,7 @@ struct ErrorMessage
 class ErrorSender
 {
 public:
-    explicit ErrorSender(int msgid) : m_msgid(msgid) {};
+    explicit ErrorSender(int msgid) : m_msgid(msgid) {}
 
     bool Send(const ErrorData& data)
     {
@@ -20,17 +22,17 @@ public:
         message.type = ERROR_MESSAGE_TYPE;
         message.data = data;
 
-        int result;
+        int result = 0;
 
         do
         {
-            int result = msgsnd(
+            result = msgsnd(
                 m_msgid,
                 &message,
                 sizeof(message.data),
                 0
             );
-        } while(result == -1 && errno == EINTR);
+        } while (result == -1 && errno == EINTR);
 
         if (result == -1)
         {

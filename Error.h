@@ -1,7 +1,8 @@
 #pragma once
 #include <unistd.h>
+#include <cstdio>
+#include <cstring>
 #include <string>
-#include <string.h>
 
 constexpr long ERROR_MESSAGE_TYPE = 1;
 constexpr long ERROR_STOP_TYPE = 2;
@@ -19,7 +20,7 @@ struct ErrorData
 class Error
 {
 public:
-    Error(const ErrorData& data) : m_data(data) {};
+    Error(const ErrorData& data) : m_data(data) {}
 
     const char* GetMessage() const
     {
@@ -56,7 +57,7 @@ private:
 };
 
 
-static void FallbackError(const ErrorData& data)
+inline void FallbackError(const ErrorData& data)
 {
     fprintf(stderr,
         "[PID: %ld] [%.*s] %.*s\n",
@@ -74,4 +75,4 @@ static void FallbackError(const ErrorData& data)
             strerror(data.errno_code)
         );
     }
-};
+}

@@ -1,31 +1,37 @@
 #pragma once
 #include "ErrorSender.h"
-#include <unistd.h>
+#include <cerrno>
+#include <cstdio>
+#include <exception>
 #include <pthread.h>
+#include <unistd.h>
 #include <vector>
-#include <errno.h>
 
 class ThreadManager
 {
 public:
-    explicit ThreadManager(ErrorSender& sender) : m_sender(sender) {};
+    using StopCallback = void (*)(void*);
+
+    explicit ThreadManager(ErrorSender& sender) : m_sender(sender) {}
     ThreadManager(const ThreadManager&) = delete;
     ThreadManager& operator=(const ThreadManager&) = delete;
-    ~ThreadManager() 
+    ~ThreadManager()
     {
-        // TO DO: dodać zatrzymanie jakich kolwiek wątków nieskończonych
-        // jak np. wątek do odbierania komunikatów błędów
-        // inaczej JoinAll() może zablokować destruktor
+        StopAll();
         JoinAll();
-    };
+    }
 
-    bool CreateThread(void* (*function)(void*), void* argument)
+    bool CreateThread(
+        void* (*function)(void*),
+        void* argument,
+        StopCallback stopCallback = nullptr,
+        void* stopArgument = nullptr)
     {
         try
         {
             m_threads.reserve(m_threads.size() + 1);
         }
-        catch(std::exception& e)
+        catch (const std::exception& e)
         {
             ErrorData data{};
 
@@ -37,12 +43,12 @@ public:
             data.severity = 2;
             data.pid = getpid();
 
-            m_sender.Send(data); 
+            m_sender.Send(data);
 
             return false;
         }
 
-        pthread_t thread;
+        pthread_t thread{};
 
         int result = pthread_create(
             &thread,
@@ -70,9 +76,20 @@ public:
             return false;
         }
 
-        m_threads.push_back(thread);
+        m_threads.push_back(ManagedThread{thread, stopCallback, stopArgument});
 
         return true;
+    }
+
+    void StopAll()
+    {
+        for (auto& entry : m_threads)
+        {
+            if (entry.stopCallback != nullptr)
+            {
+                entry.stopCallback(entry.stopArgument);
+            }
+        }
     }
 
     bool JoinAll()
@@ -83,7 +100,7 @@ public:
 
         while (it != m_threads.end())
         {
-            int result = pthread_join(*it, nullptr);
+            int result = pthread_join(it->handle, nullptr);
 
             if (result == 0)
             {
@@ -102,7 +119,7 @@ public:
                 data.pid = getpid();
 
                 m_sender.Send(data);
-                
+
                 success = false;
                 ++it;
             }
@@ -112,6 +129,13 @@ public:
     }
 
 private:
+    struct ManagedThread
+    {
+        pthread_t handle;
+        StopCallback stopCallback;
+        void* stopArgument;
+    };
+
     ErrorSender& m_sender;
-    std::vector<pthread_t> m_threads;
+    std::vector<ManagedThread> m_threads;
 };
