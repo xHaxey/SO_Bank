@@ -1,5 +1,6 @@
 #include "Globals.h"
 #include "ErrorHandler.h"
+#include "CLI.h"
 #include <cerrno>
 #include <csignal>
 #include <cstdio>
@@ -15,9 +16,28 @@ void WaitForChildren(ErrorSender& sender);
 void TerminateProcs(ErrorSender& sender);
 
 static std::map<std::string, std::vector<pid_t>> live_procs;
+BankConfig config;
 
-int main()
+int main(int argc, char** argv)
 {
+    // Parsowanie argumentów
+    CLI cli(argc, argv, &config);
+
+    if (!cli.ParseArgs())
+    {
+        if (!cli.errors.empty())
+        {
+            for (const auto& error : cli.errors)
+            {
+                std::cerr << error << std::endl;
+            }
+
+            return 1;
+        }
+
+        return 0;
+    }
+
     // Inicjalizacja kolejki błędów
     ErrorHandler handler;
     // Inicjalizacja wysyłacza błędów

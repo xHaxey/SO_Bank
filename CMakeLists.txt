@@ -14,7 +14,7 @@ add_executable(Biletomat Biletomat.cpp)
 add_executable(DKB       DKB.cpp)
 add_executable(DKI       DKI.cpp)
 add_executable(DKZ       DKZ.cpp)
-add_executable(Dyrektor  Dyrektor.cpp)
+add_executable(Dyrektor  Dyrektor.cpp CLI.cpp)
 add_executable(EKH       EKH.cpp)
 add_executable(Kasjer    Kasjer.cpp)
 

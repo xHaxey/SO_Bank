@@ -53,13 +53,15 @@ inline const char* StationName(StationType station)
 
 struct BankConfig
 {
-    int maxInBuilding = DEFAULT_N;           // N
-    int ticketThresholdK = DEFAULT_N / 2;    // K >= N/2
-    int limitDKB = DEFAULT_L1;               // L1
-    int limitDKZ = DEFAULT_L2;               // L2
-    int limitEKH = DEFAULT_L3;               // L3
-    int openHour = DEFAULT_TP;               // Tp
-    int closeHour = DEFAULT_TK;              // Tk
+    int maxInBuilding = DEFAULT_N;          // N
+    int ticketThresholdK = DEFAULT_N / 2;   // K >= N/2
+    int limitDKB = DEFAULT_L1;              // L1
+    int limitDKZ = DEFAULT_L2;              // L2
+    int limitEKH = DEFAULT_L3;              // L3
+    int openHour = DEFAULT_TP;              // Tp
+    int closeHour = DEFAULT_TK;             // Tk
+    int secondsPerHour = 10;                // Skala czasu symulacji
+    int maxConcurrentClients = 0;           // maksymalna liczba procesów na raz
 };
 
 struct Proc
