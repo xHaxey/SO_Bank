@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <cerrno>
 
 constexpr long ERROR_MESSAGE_TYPE = 1;
 constexpr long ERROR_STOP_TYPE = 2;
@@ -75,4 +76,32 @@ inline void FallbackError(const ErrorData& data)
             strerror(data.errno_code)
         );
     }
+}
+
+inline ErrorData MakeError_errno(const char* msg, const char* type, int severity)
+{
+    ErrorData data{};
+    data.errno_code = errno;
+
+    snprintf(data.msg, sizeof(data.msg), "%s", msg);
+    snprintf(data.type, sizeof(data.type), "%s", type);
+
+    data.severity = severity;
+    data.pid = getpid();
+
+    return data;
+}
+
+inline ErrorData MakeError(const char* msg, const char* type, int severity, int saved_errno)
+{
+    ErrorData data{};
+    data.errno_code = saved_errno;
+
+    snprintf(data.msg, sizeof(data.msg), "%s", msg);
+    snprintf(data.type, sizeof(data.type), "%s", type);
+
+    data.severity = severity;
+    data.pid = getpid();
+
+    return data;
 }
