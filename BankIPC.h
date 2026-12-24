@@ -1,5 +1,6 @@
 #pragma once
 #include "Globals.h"
+#include <sys/types.h>
 
 constexpr int NUM_STATIONS = 5; // Kasa, DKI, DKB, DKZ, EKH
 
@@ -85,7 +86,7 @@ struct TicketReplyMsg
 enum class ServiceResult : int
 {
     DONE                    = 0,
-    REFERED_TO_STATION      = 1,
+    REFERRED_TO_STATION      = 1,
     GO_TO_CASHIER           = 2,
     REJECTED_WORKER_LEFT    = 3,
     EVACUATED               = 4
@@ -93,7 +94,7 @@ enum class ServiceResult : int
 
 struct ServiceRequestMsg
 {
-    long mtype;
+    long mType;
     pid_t clientPid;
     int ticketNumber;
     bool isVip;

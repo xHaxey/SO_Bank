@@ -35,7 +35,8 @@ enum class StationType : int
     DKI  = 1,
     DKB  = 2,
     DKZ  = 3,
-    EKH  = 4
+    EKH  = 4,
+    COUNT = 5
 };
 
 inline const char* StationName(StationType station)
@@ -47,6 +48,7 @@ inline const char* StationName(StationType station)
         case StationType::DKB:  return "DKB";
         case StationType::DKZ:  return "DKZ";
         case StationType::EKH:  return "EKH";
+        case StationType::COUNT: return "UNKNOWN";
     }
     return "UNKNOWN";
 }

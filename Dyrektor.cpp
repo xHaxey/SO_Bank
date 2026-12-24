@@ -1,6 +1,12 @@
 #include "Globals.h"
 #include "ErrorHandler.h"
 #include "CLI.h"
+#include "SharedMemory.h"
+#include "MessageQueue.h"
+#include "SemaphoreSet.h"
+#include "BankIPC.h"
+#include <array>
+#include <memory>
 #include <cerrno>
 #include <csignal>
 #include <cstdio>
@@ -11,15 +17,24 @@
 #include <unistd.h>
 #include <vector>
 
-void SpawnProcs(ErrorSender& sender, int msgid);
+bool LoadSHM(
+    SharedMemory<BankState>& state, 
+    SemaphoreSet& semaphores, 
+    std::array<std::unique_ptr<MessageQueue>, NUM_B>& biletQueues, 
+    std::array<std::unique_ptr<MessageQueue>, (int)StationType::COUNT>& stationQueues, 
+    MessageQueue& biletReplyQueue,
+    MessageQueue& serviceReplyQueue,
+    ErrorSender& sender);
+void SpawnProcs(ErrorSender& sender, int msgid, int shmid);
 void WaitForChildren(ErrorSender& sender);
 void TerminateProcs(ErrorSender& sender);
 
 static std::map<std::string, std::vector<pid_t>> live_procs;
-BankConfig config;
 
 int main(int argc, char** argv)
 {
+    BankConfig config;
+
     // Parsowanie argumentów
     CLI cli(argc, argv, &config);
 
@@ -45,9 +60,32 @@ int main(int argc, char** argv)
     // Inicjalizacja managera wątków
     ThreadManager manager(sender);
 
+    // Initialize Shared Memory
+    SharedMemory<BankState> bankState{&sender};
+
+    if (!bankState.IsValid())
+    {
+        return 1;
+    }
+
+    bankState.Data()->config = config;
+    
+    // Initialize all Semaphore Sets And Message Queues 
+    SemaphoreSet semaphores({1, (unsigned short)bankState.Data()->config.maxInBuilding, 1, 0, 0}, &sender);
+    std::array<std::unique_ptr<MessageQueue>, NUM_B> biletQueues;
+    std::array<std::unique_ptr<MessageQueue>, (int)StationType::COUNT> stationQueues;
+    MessageQueue biletReplyQueue(&sender);
+    MessageQueue serviceReplyQueue(&sender);
+    
+    // Load Everything to Shared Memory
+    if (!LoadSHM(bankState, semaphores, biletQueues, stationQueues, biletReplyQueue, serviceReplyQueue, sender))
+    {
+       return 1;
+    }
+
     std::cout << "Jestem Dyrektor: PID: " << getpid() << std::endl;
 
-    SpawnProcs(sender, handler.GetQueueId());
+    SpawnProcs(sender, handler.GetQueueId(), bankState.GetId());
 
     // Rozpoczęcie odbierania błędów
     handler.Start(manager);
@@ -65,9 +103,72 @@ int main(int argc, char** argv)
     return 0;
 }
 
-void SpawnProcs(ErrorSender& sender, int msgid)
+bool LoadSHM(
+    SharedMemory<BankState>& state, 
+    SemaphoreSet& semaphores, 
+    std::array<std::unique_ptr<MessageQueue>, NUM_B>& biletQueues, 
+    std::array<std::unique_ptr<MessageQueue>, (int)StationType::COUNT>& stationQueues, 
+    MessageQueue& biletReplyQueue,
+    MessageQueue& serviceReplyQueue,
+    ErrorSender& sender)
+{    
+    if (!semaphores.IsValid())
+    {
+        return false;
+    }
+
+    state.Data()->semId = semaphores.GetId();
+    
+    for (int i = 0; i < NUM_B; i++)
+    {
+        biletQueues[i] = std::make_unique<MessageQueue>(&sender);
+        if (!biletQueues[i]->IsValid())
+        {
+            return false;
+        }
+
+        state.Data()->biletQueueId[i] = biletQueues[i]->GetId();
+    }
+
+    for (int i = 0; i < (int)StationType::COUNT; i++)
+    {
+        stationQueues[i] = std::make_unique<MessageQueue>(&sender);
+        if (!stationQueues[i]->IsValid())
+        {
+            return false;
+        }
+
+        state.Data()->stationQueueId[i] = stationQueues[i]->GetId();
+    }
+
+    if (!biletReplyQueue.IsValid())
+    {
+        return false;
+    }
+
+    state.Data()->biletReplyQueueId = biletReplyQueue.GetId();
+
+    if (!serviceReplyQueue.IsValid())
+    {
+        return false;
+    }
+
+    state.Data()->serviceReplyQueueId = serviceReplyQueue.GetId();
+
+    state.Data()->bankOpen = true;
+    state.Data()->activeWorkers[0] = NUM_K;
+    state.Data()->activeWorkers[1,2,3,4] = 1;
+
+    state.Data()->biletState[0] = (int)BiletomatState::OPEN;
+    state.Data()->biletState[1] = (int)BiletomatState::SLEEPING;
+
+    return true;
+}
+
+void SpawnProcs(ErrorSender& sender, int msgid, int shmid)
 {
     std::string queueId = std::to_string(msgid);
+    std::string stateId = std::to_string(shmid);
 
     for (const auto& proc : GetStaffProcesses())
     {
@@ -78,7 +179,7 @@ void SpawnProcs(ErrorSender& sender, int msgid)
             {
                 case 0:
                 {
-                    execl(proc.path.c_str(), proc.name.c_str(), queueId.c_str(), static_cast<char*>(nullptr));
+                    execl(proc.path.c_str(), proc.name.c_str(), queueId.c_str(), stateId.c_str(), static_cast<char*>(nullptr));
 
                     int saved_errno = errno;
 

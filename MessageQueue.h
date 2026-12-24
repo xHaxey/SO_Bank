@@ -51,7 +51,7 @@ public:
         static_assert(std::is_trivially_copyable<MsgT>::value && sizeof(MsgT) > sizeof(long), "MsgT musi być POD");
         IPCStatus status;
 
-        while ((status = Send(msg, nonBlocking)) == IPCStatus::INTERRUPTED && interruptible = false) {}
+        while ((status = Send(msg, nonBlocking)) == IPCStatus::INTERRUPTED && !interruptible) {}
 
         if (status == IPCStatus::ERROR)
         {
@@ -66,7 +66,7 @@ public:
     }
 
     template <typename MsgT>
-    IPCStatus Pop(MsgT& msg, long msgType, bool nonBlocking = false, bool interruptible = false) 
+    IPCStatus Pop(MsgT& msg, long msgType = 0, bool nonBlocking = false, bool interruptible = false) 
     {
         static_assert(std::is_trivially_copyable<MsgT>::value && sizeof(MsgT) > sizeof(long), "MsgT musi być POD");
         IPCStatus status;

@@ -4,22 +4,23 @@
 #include <climits>
 #include <cstdlib>
 
-inline bool ParseQueueId(
-    int argc,
-    char* argv[],
-    int& msgid
+inline bool ParseInt(
+    const char* arg,
+    int& integer
 )
 {
-    if (argc < 2 || argv[1] == nullptr)
+    if (arg == nullptr)
+    {
         return false;
+    }
 
     char* end = nullptr;
     errno = 0;
 
-    long value = std::strtol(argv[1], &end, 10);
+    long value = std::strtol(arg, &end, 10);
 
     if (errno == ERANGE ||
-        end == argv[1] ||
+        end == arg ||
         *end != '\0' ||
         value < 0 ||
         value > INT_MAX)
@@ -27,6 +28,6 @@ inline bool ParseQueueId(
         return false;
     }
 
-    msgid = static_cast<int>(value);
+    integer = static_cast<int>(value);
     return true;
 }

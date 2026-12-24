@@ -1,43 +1,44 @@
 #include "ProcessUtils.h"
 #include "ErrorSender.h"
+#include "SharedMemory.h"
+#include "BankIPC.h"
 #include <unistd.h>
 #include <iostream>
 
 int main(int argc, char* argv[]) 
 {
-    int msgid;
-    if (!ParseQueueId(argc, argv, msgid))
+    if (argc < 3)
     {
-        ErrorData data{};
-
-        snprintf(data.msg, sizeof(data.msg), "Invalid error queue ID");
-
-        snprintf(data.type, sizeof(data.type), "PARSE");
-
-        data.errno_code = 0;
-        data.severity = 3;
-        data.pid = getpid();
-
-        FallbackError(data);
         return 1;
     }
 
+    int msgid;
+    int shmid;
+    if (!ParseInt(argv[1], msgid))
+    {
+        FallbackError(MakeError("Nie poprawny id kolejki błędów!", "PARSE", 3, 0));
+        return 1;
+    }
+
+    if (!ParseInt(argv[2], shmid))
+    {
+        FallbackError(MakeError("Nie poprawny id pamięci wspóldzielonej!", "PARSE", 3, 0));
+        return 1;
+    }
     ErrorSender sender(msgid);
+
+    SharedMemory<BankState> state(shmid, &sender);
+
+    if (!state.IsValid())
+    {
+        return 1;
+    }
+
     std::cout << "Jestem DKI: PID: " << getpid() << std::endl;
 
-    ErrorData data{};
+    sender.Send(MakeError("Test error from DKI!", "TEST", 1, 0));
 
-    snprintf(data.msg, sizeof(data.msg), "Test error from DKI");
+    std::cout << "Max in building: " << state.Data()->config.maxInBuilding << std::endl;
 
-    snprintf(data.type, sizeof(data.type), "TEST");
-
-    data.errno_code = 0;
-    data.severity = 1;
-    data.pid = getpid();
-
-    sender.Send(data);
-
-
-    sleep(10);
     return 0;
 }
