@@ -57,6 +57,12 @@ private:
     ErrorData m_data;
 };
 
+class IErrorReporter
+{
+public:
+    virtual ~IErrorReporter() = default;
+    virtual bool Send(const ErrorData& data) = 0;
+};
 
 inline void FallbackError(const ErrorData& data)
 {

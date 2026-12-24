@@ -1,5 +1,5 @@
 #pragma once
-#include "ErrorSender.h"
+#include "Error.h"
 #include <cerrno>
 
 enum class IPCStatus
@@ -11,12 +11,12 @@ enum class IPCStatus
     ERROR           // realny błąd
 };
 
-inline void ReportIPCError(ErrorSender* sender, const char* msg, const char* type, int errCode, int severity = 2)
+inline void ReportIPCError(IErrorReporter* reporter, const char* msg, const char* type, int errCode, int severity = 2)
 {
     ErrorData data = MakeError(msg, type, severity, errCode);
-    if (sender != nullptr)
+    if (reporter != nullptr)
     {
-        sender->Send(data);
+        reporter->Send(data);
     }
     else
     {

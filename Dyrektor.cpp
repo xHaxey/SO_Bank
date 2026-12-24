@@ -8,8 +8,6 @@
 #include <array>
 #include <memory>
 #include <cerrno>
-#include <csignal>
-#include <cstdio>
 #include <iostream>
 #include <map>
 #include <string>
@@ -25,9 +23,8 @@ bool LoadSHM(
     MessageQueue& biletReplyQueue,
     MessageQueue& serviceReplyQueue,
     ErrorSender& sender);
-void SpawnProcs(ErrorSender& sender, int msgid, int shmid);
+void SpawnProcs(ErrorSender& sender, int shmid);
 void WaitForChildren(ErrorSender& sender);
-void TerminateProcs(ErrorSender& sender);
 
 static std::map<std::string, std::vector<pid_t>> live_procs;
 
@@ -55,8 +52,20 @@ int main(int argc, char** argv)
 
     // Inicjalizacja kolejki błędów
     ErrorHandler handler;
+
+    if (!handler.IsValid())
+    {
+        return 1;
+    }
+
     // Inicjalizacja wysyłacza błędów
     ErrorSender sender(handler.GetQueueId());
+
+    if (!sender.IsValid())
+    {
+        return 1;
+    }
+
     // Inicjalizacja managera wątków
     ThreadManager manager(sender);
 
@@ -69,6 +78,7 @@ int main(int argc, char** argv)
     }
 
     bankState.Data()->config = config;
+    bankState.Data()->errorQueueId = handler.GetQueueId();
     
     // Initialize all Semaphore Sets And Message Queues 
     SemaphoreSet semaphores({1, (unsigned short)bankState.Data()->config.maxInBuilding, 1, 0, 0}, &sender);
@@ -85,7 +95,7 @@ int main(int argc, char** argv)
 
     std::cout << "Jestem Dyrektor: PID: " << getpid() << std::endl;
 
-    SpawnProcs(sender, handler.GetQueueId(), bankState.GetId());
+    SpawnProcs(sender, bankState.GetId());
 
     // Rozpoczęcie odbierania błędów
     handler.Start(manager);
@@ -157,7 +167,17 @@ bool LoadSHM(
 
     state.Data()->bankOpen = true;
     state.Data()->activeWorkers[0] = NUM_K;
-    state.Data()->activeWorkers[1,2,3,4] = 1;
+
+    for (int i = 1; i < NUM_STATIONS; i++)
+    {
+        state.Data()->activeWorkers[i] = 1;
+    }
+
+    state.Data()->remainingLimit[0] = -1;
+    state.Data()->remainingLimit[1] = -1;
+    state.Data()->remainingLimit[2] = state.Data()->config.limitDKB;
+    state.Data()->remainingLimit[3] = state.Data()->config.limitDKZ;
+    state.Data()->remainingLimit[4] = state.Data()->config.limitEKH;
 
     state.Data()->biletState[0] = (int)BiletomatState::OPEN;
     state.Data()->biletState[1] = (int)BiletomatState::SLEEPING;
@@ -165,9 +185,8 @@ bool LoadSHM(
     return true;
 }
 
-void SpawnProcs(ErrorSender& sender, int msgid, int shmid)
+void SpawnProcs(ErrorSender& sender, int shmid)
 {
-    std::string queueId = std::to_string(msgid);
     std::string stateId = std::to_string(shmid);
 
     for (const auto& proc : GetStaffProcesses())
@@ -179,18 +198,14 @@ void SpawnProcs(ErrorSender& sender, int msgid, int shmid)
             {
                 case 0:
                 {
-                    execl(proc.path.c_str(), proc.name.c_str(), queueId.c_str(), stateId.c_str(), static_cast<char*>(nullptr));
+                    execl(proc.path.c_str(), proc.name.c_str(), stateId.c_str(), static_cast<char*>(nullptr));
 
                     int saved_errno = errno;
 
-                    ErrorData data{};
-                    snprintf(data.msg, sizeof(data.msg), "Failed to execute process: %s", proc.name.c_str());
-                    snprintf(data.type, sizeof(data.type), "PROCESS");
-                    data.errno_code = saved_errno;
-                    data.severity = 3;
-                    data.pid = getpid();
+                    std::string msg = "Nie udało się wykonać procesu: ";
+                    msg += proc.name.c_str();
 
-                    sender.Send(data);
+                    sender.Send(MakeError(msg.c_str(), "PROCESS", 3, saved_errno));
 
                     _exit(127);
                 }
@@ -198,14 +213,10 @@ void SpawnProcs(ErrorSender& sender, int msgid, int shmid)
                 {
                     int saved_errno = errno;
 
-                    ErrorData data{};
-                    snprintf(data.msg, sizeof(data.msg), "Failed to fork process: %s", proc.name.c_str());
-                    snprintf(data.type, sizeof(data.type), "PROCESS");
-                    data.errno_code = saved_errno;
-                    data.severity = 3;
-                    data.pid = getpid();
+                    std::string msg = "Nie udało się wykonać fork procesu: ";
+                    msg += proc.name.c_str();
 
-                    sender.Send(data);
+                    sender.Send(MakeError(msg.c_str(), "PROCESS", 3, saved_errno));
                     break;
                 }
                 default:
@@ -235,42 +246,9 @@ void WaitForChildren(ErrorSender& sender)
 
         if (ended == -1 && errno != ECHILD)
         {
-            int saved_errno = errno;
-
-            ErrorData data{};
-            snprintf(data.msg, sizeof(data.msg), "Failed while waiting for child processes");
-            snprintf(data.type, sizeof(data.type), "PROCESS");
-            data.errno_code = saved_errno;
-            data.severity = 2;
-            data.pid = getpid();
-
-            sender.Send(data);
+            sender.Send(MakeError("Nie udało się poczekać na procesy potomne!", "PROCESS", 2, errno));
         }
 
         break;
-    }
-}
-
-void TerminateProcs(ErrorSender& sender)
-{
-    for (const auto& cat : live_procs)
-    {
-        for (pid_t pid : cat.second)
-        {
-            if (kill(pid, SIGTERM) == -1 && errno != ESRCH)
-            {
-                int saved_errno = errno;
-
-                ErrorData data{};
-                snprintf(data.msg, sizeof(data.msg), "Failed to send SIGTERM to %s (PID %ld)",
-                    cat.first.c_str(), static_cast<long>(pid));
-                snprintf(data.type, sizeof(data.type), "SIGNAL");
-                data.errno_code = saved_errno;
-                data.severity = 2;
-                data.pid = getpid();
-
-                sender.Send(data);
-            }
-        }
     }
 }

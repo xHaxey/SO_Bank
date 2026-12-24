@@ -1,5 +1,5 @@
 #pragma once
-#include "ErrorSender.h"
+#include "Error.h"
 #include "IPCCommon.h"
 #include <sys/msg.h>
 #include <sys/ipc.h>
@@ -11,7 +11,7 @@ class MessageQueue
 public:
     MessageQueue(const MessageQueue&) = delete;
     MessageQueue& operator=(const MessageQueue&) = delete;
-    explicit MessageQueue(ErrorSender* sender) : m_sender(sender) 
+    explicit MessageQueue(IErrorReporter* sender) : m_sender(sender) 
     {
         IPCStatus status;
         m_isOwner = true;
@@ -27,7 +27,7 @@ public:
         }
     }
 
-    MessageQueue(int msgid, ErrorSender* sender) : m_sender(sender) 
+    MessageQueue(int msgid, IErrorReporter* sender) : m_sender(sender) 
     {
         IPCStatus status;
         m_isOwner = false;
@@ -71,7 +71,7 @@ public:
         static_assert(std::is_trivially_copyable<MsgT>::value && sizeof(MsgT) > sizeof(long), "MsgT musi być POD");
         IPCStatus status;
 
-        while ((status = Receive(msg, msgType, nonBlocking)) == IPCStatus::INTERRUPTED && interruptible = false) {}
+        while ((status = Receive(msg, msgType, nonBlocking)) == IPCStatus::INTERRUPTED && !interruptible) {}
 
         if (status == IPCStatus::ERROR)
         {
@@ -204,7 +204,7 @@ private:
     int m_msgid = -1;
     bool m_isOwner = false;
 
-    ErrorSender* m_sender = nullptr;
+    IErrorReporter* m_sender = nullptr;
 
 
 };

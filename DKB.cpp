@@ -7,29 +7,28 @@
 
 int main(int argc, char* argv[]) 
 {
-    if (argc < 3)
+    if (argc < 2)
     {
         return 1;
     }
 
-    int msgid;
     int shmid;
-    if (!ParseInt(argv[1], msgid))
-    {
-        FallbackError(MakeError("Nie poprawny id kolejki błędów!", "PARSE", 3, 0));
-        return 1;
-    }
-
-    if (!ParseInt(argv[2], shmid))
+    if (!ParseInt(argv[1], shmid))
     {
         FallbackError(MakeError("Nie poprawny id pamięci wspóldzielonej!", "PARSE", 3, 0));
         return 1;
     }
-    ErrorSender sender(msgid);
 
-    SharedMemory<BankState> state(shmid, &sender);
+    SharedMemory<BankState> state(shmid, nullptr);
 
     if (!state.IsValid())
+    {
+        return 1;
+    }
+
+    ErrorSender sender(state.Data()->errorQueueId);
+
+    if (!sender.IsValid())
     {
         return 1;
     }
@@ -38,7 +37,7 @@ int main(int argc, char* argv[])
 
     sender.Send(MakeError("Test error from DKB!", "TEST", 1, 0));
 
-    std::cout << "Max in building: " << state.Data()->config.maxInBuilding << std::endl;
+    std::cout << "DKB: Max in building: " << state.Data()->config.maxInBuilding << std::endl;
 
     return 0;
 }

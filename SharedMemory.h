@@ -1,5 +1,5 @@
 #pragma once
-#include "ErrorSender.h"
+#include "Error.h"
 #include "IPCCommon.h"
 #include <sys/shm.h>
 #include <type_traits>
@@ -13,7 +13,7 @@ class SharedMemory
 public:
     SharedMemory(const SharedMemory&) = delete;
     SharedMemory& operator=(const SharedMemory&) = delete;
-    explicit SharedMemory(ErrorSender* sender) : m_sender(sender) 
+    explicit SharedMemory(IErrorReporter* sender) : m_sender(sender) 
     {
         m_isOwner = true;
         IPCStatus status;
@@ -39,7 +39,7 @@ public:
         std::memset(m_data, 0, sizeof(T));
     }
 
-    SharedMemory(int shmid, ErrorSender* sender) : m_shmid(shmid), m_sender(sender)
+    SharedMemory(int shmid, IErrorReporter* sender) : m_shmid(shmid), m_sender(sender)
     {
         m_isOwner = false;
         IPCStatus status;
@@ -165,5 +165,5 @@ private:
     
     bool m_isOwner = false;
 
-    ErrorSender* m_sender = nullptr;    
+    IErrorReporter* m_sender = nullptr;    
 };

@@ -1,5 +1,5 @@
 #pragma once
-#include "ErrorSender.h"
+#include "Error.h"
 #include "IPCCommon.h"
 #include <sys/sem.h>
 #include <sys/ipc.h>
@@ -19,7 +19,7 @@ class SemaphoreSet
 public:
     SemaphoreSet(const SemaphoreSet&) = delete;
     const SemaphoreSet& operator=(const SemaphoreSet&) = delete;
-    SemaphoreSet(const std::vector<unsigned short>& init_values, ErrorSender* sender) : m_sender(sender)
+    SemaphoreSet(const std::vector<unsigned short>& init_values, IErrorReporter* sender) : m_sender(sender)
     {
         if (init_values.empty())
         {
@@ -50,7 +50,7 @@ public:
         }
     }
 
-    SemaphoreSet(int semid, ErrorSender* sender) : m_semid(semid), m_sender(sender)
+    SemaphoreSet(int semid, IErrorReporter* sender) : m_semid(semid), m_sender(sender)
     {
         m_isOwner = false;
         IPCStatus status;
@@ -271,7 +271,7 @@ private:
     int m_semid = -1;
     bool m_isOwner = false;
 
-    ErrorSender* m_sender = nullptr;
+    IErrorReporter* m_sender = nullptr;
 };
 
 class SemLockGuard
