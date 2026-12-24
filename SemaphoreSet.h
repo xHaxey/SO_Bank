@@ -212,6 +212,8 @@ private:
             return ErrnoToStatus(errno);
         }
 
+        m_semid = semid;
+
         return IPCStatus::OK;
     }
 
@@ -219,6 +221,7 @@ private:
     {
         if (m_semid == -1)
         {
+            errno = EINVAL;
             return IPCStatus::ERROR;
         }
 
@@ -278,11 +281,7 @@ public:
     SemLockGuard& operator=(const SemLockGuard&) = delete;
     SemLockGuard(SemaphoreSet& sems, unsigned short index, short amount = 1, bool interruptible = false) : m_sems(sems), m_index(index), m_amount(amount)
     {
-        if (m_sems.Pop(m_index, m_amount, interruptible) != IPCStatus::OK)
-        {
-            m_status = IPCStatus::ERROR;
-        }
-
+        m_status = m_sems.Pop(m_index, m_amount, interruptible);
         m_locked = (m_status == IPCStatus::OK);
     }
 
@@ -316,7 +315,7 @@ public:
 
 private:
     SemaphoreSet& m_sems;
-    IPCStatus m_status;
+    IPCStatus m_status = IPCStatus::ERROR;
     unsigned short m_index = 0;
     short m_amount = 1;
     bool m_locked = false;
