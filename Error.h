@@ -4,6 +4,7 @@
 #include <cstring>
 #include <string>
 #include <cerrno>
+#include <iostream>
 
 constexpr long ERROR_MESSAGE_TYPE = 1;
 constexpr long ERROR_STOP_TYPE = 2;
@@ -77,22 +78,26 @@ public:
 
 inline void FallbackError(const ErrorData& data)
 {
-    fprintf(stderr,
-        "[PID: %ld] [%.*s] %.*s\n",
-        static_cast<long>(data.pid),
-        static_cast<int>(sizeof(data.type)),
-        data.type,
-        static_cast<int>(sizeof(data.msg)),
-        data.msg
-    );
-
-    if (data.errno_code > 0)
+    std::string error;
+    if (!isatty(STDERR_FILENO))
     {
-        fprintf(stderr,
-            "System error: %s\n",
-            strerror(data.errno_code)
-        );
+        error = "--> " + std::string(data.msg) + "\n[" + data.type + "]: " + strerror(data.errno_code) + "\n";
+        std::cerr.write(error.c_str(), static_cast<std::streamsize>(error.size()));
+        std::cerr.flush();
+        return;
     }
+
+    switch(data.severity)
+    {
+        case 1: error = "\033[38;2;250;204;21m--> [" + std::to_string(data.pid) + "] " + std::string(data.msg) + "\n[" + data.type + "]: " + strerror(data.errno_code) + "\033[0m\n"; break;
+        case 2: error = "\033[38;2;251;146;60m--> [" + std::to_string(data.pid) + "] " + std::string(data.msg) + "\n[" + data.type + "]: " + strerror(data.errno_code) + "\033[0m\n"; break;
+        case 3: error = "\033[1;38;2;239;68;68m--> [" + std::to_string(data.pid) + "] " + std::string(data.msg) + "\n[" + data.type + "]: " + strerror(data.errno_code) + "\033[0m\n"; break;
+        default: error = "--> [" + std::to_string(data.pid) + "] " + std::string(data.msg) + "\n[" + data.type + "]: " + strerror(data.errno_code) + "\n";
+    }
+
+    std::cerr.write(error.c_str(), static_cast<std::streamsize>(error.size()));
+    std::cerr.flush();
+    return;
 }
 
 inline ErrorData MakeError_errno(const char* msg, const char* type, int severity)

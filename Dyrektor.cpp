@@ -70,11 +70,19 @@ int main(int argc, char** argv)
     // Inicjalizacja managera wątków
     ThreadManager manager(sender);
 
+    // Rozpoczęcie odbierania błędów
+    handler.Start(manager);
+
     // Initialize Shared Memory
     SharedMemory<BankState> bankState{&sender};
 
     if (!bankState.IsValid())
     {
+        handler.Stop();
+
+        manager.JoinAll();
+
+        handler.PrintErrors();
         return 1;
     }
 
@@ -91,26 +99,38 @@ int main(int argc, char** argv)
     // Load Everything to Shared Memory
     if (!LoadSHM(bankState, semaphores, biletQueues, stationQueues, biletReplyQueue, serviceReplyQueue, sender))
     {
-       return 1;
+        handler.Stop();
+
+        manager.JoinAll();
+
+        handler.PrintErrors();
+        return 1;
     }
 
     if (!Logger::ResetFiles(&sender))
     {
+        handler.Stop();
+
+        manager.JoinAll();
+
+        handler.PrintErrors();
         return 1;
     }
 
     Logger logger(semaphores, bankState.Data(), &sender);
     if (!logger.IsValid())
     {
+        handler.Stop();
+
+        manager.JoinAll();
+
+        handler.PrintErrors();
         return 1;
     }
 
     logger.Log(LogRole::DYREKTOR, "Start symulacji banku");
 
     SpawnProcs(sender, bankState.GetId());
-
-    // Rozpoczęcie odbierania błędów
-    handler.Start(manager);
 
     WaitForChildren(sender);
 
