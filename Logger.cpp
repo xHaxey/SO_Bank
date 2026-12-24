@@ -178,17 +178,17 @@ std::string Logger::RoleToString(LogRole role)
 {
     switch (role)
     {
-        case LogRole::DYREKTOR:     return "DYREKTOR ";
+        case LogRole::DYREKTOR:     return "DYREKTOR";
         case LogRole::BILETOMAT:    return "BILETOMAT";
-        case LogRole::KASJER:       return "KASJER   ";
-        case LogRole::DKI:          return "DKI      ";
-        case LogRole::DKB:          return "DKB      ";
-        case LogRole::DKZ:          return "DKZ      ";
-        case LogRole::EKH:          return "EKH      ";
-        case LogRole::KLIENT:       return "KLIENT   ";
-        case LogRole::VIP:          return "VIP      ";
-        case LogRole::SIGNAL:       return "SIGNAL   ";
-        case LogRole::SYSTEM:       return "SYSTEM   ";
+        case LogRole::KASJER:       return "KASJER";
+        case LogRole::DKI:          return "DKI";
+        case LogRole::DKB:          return "DKB";
+        case LogRole::DKZ:          return "DKZ";
+        case LogRole::EKH:          return "EKH";
+        case LogRole::KLIENT:       return "KLIENT";
+        case LogRole::VIP:          return "VIP";
+        case LogRole::SIGNAL:       return "SIGNAL";
+        case LogRole::SYSTEM:       return "SYSTEM";
     }
     return "         ";
 }
