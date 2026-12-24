@@ -10,6 +10,8 @@ find_package(Threads REQUIRED)
 
 add_compile_options(-Wall -Wextra -Wpedantic)
 
+add_library(BankCore STATIC Logger.cpp)
+
 add_executable(Biletomat Biletomat.cpp)
 add_executable(DKB       DKB.cpp)
 add_executable(DKI       DKI.cpp)
@@ -19,3 +21,10 @@ add_executable(EKH       EKH.cpp)
 add_executable(Kasjer    Kasjer.cpp)
 
 target_link_libraries(Dyrektor PRIVATE Threads::Threads)
+target_link_libraries(Dyrektor PRIVATE BankCore)
+target_link_libraries(Kasjer PRIVATE BankCore)
+target_link_libraries(Biletomat PRIVATE BankCore)
+target_link_libraries(DKI PRIVATE BankCore)
+target_link_libraries(DKB PRIVATE BankCore)
+target_link_libraries(DKZ PRIVATE BankCore)
+target_link_libraries(EKH PRIVATE BankCore)

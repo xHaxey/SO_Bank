@@ -50,7 +50,18 @@ public:
 
     std::string GetError() const
     {
-        return "--> " + std::string(m_data.msg) + "\n[" + m_data.type + "]: " + strerror(m_data.errno_code) + "\n";
+        if (!isatty(STDERR_FILENO))
+        {
+            return "--> " + std::string(m_data.msg) + "\n[" + m_data.type + "]: " + strerror(m_data.errno_code) + "\n";
+        }
+
+        switch(m_data.severity)
+        {
+            case 1: return "\033[38;2;250;204;21m--> [" + std::to_string(m_data.pid) + "] " + std::string(m_data.msg) + "\n[" + m_data.type + "]: " + strerror(m_data.errno_code) + "\033[0m\n";
+            case 2: return "\033[38;2;251;146;60m--> [" + std::to_string(m_data.pid) + "] " + std::string(m_data.msg) + "\n[" + m_data.type + "]: " + strerror(m_data.errno_code) + "\033[0m\n";
+            case 3: return "\033[1;38;2;239;68;68m--> [" + std::to_string(m_data.pid) + "] " + std::string(m_data.msg) + "\n[" + m_data.type + "]: " + strerror(m_data.errno_code) + "\033[0m\n";
+            default: return "--> [" + std::to_string(m_data.pid) + "] " + std::string(m_data.msg) + "\n[" + m_data.type + "]: " + strerror(m_data.errno_code) + "\n";
+        }
     }
 
 private:

@@ -1,8 +1,9 @@
 #include "ProcessUtils.h"
 #include "ErrorSender.h"
 #include "SharedMemory.h"
+#include "SemaphoreSet.h"
+#include "Logger.h"
 #include "BankIPC.h"
-#include <unistd.h>
 #include <iostream>
 
 int main(int argc, char* argv[]) 
@@ -33,11 +34,21 @@ int main(int argc, char* argv[])
         return 1;
     }
 
-    std::cout << "Jestem DKI: PID: " << getpid() << std::endl;
+    SemaphoreSet semaphores(state.Data()->semId, &sender);
+    if (!semaphores.IsValid())
+    {
+        return 1;
+    }
+
+    Logger logger(semaphores, state.Data(), &sender);
+    if (!logger.IsValid())
+    {
+        return 1;
+    }
+
+    logger.Log(LogRole::DKI, "Stanowisko gotowe do pracy");
 
     sender.Send(MakeError("Test error from DKI!", "TEST", 1, 0));
-
-    std::cout << "DKI: Max in building: " << state.Data()->config.maxInBuilding << std::endl;
 
     return 0;
 }

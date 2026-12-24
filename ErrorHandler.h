@@ -164,6 +164,15 @@ private:
                 break;
             }
 
+            if (message.data.severity > 1)
+            {
+                Error err(message.data);
+                std::string text = err.GetError();
+                std::cerr.write(text.c_str(), static_cast<std::streamsize>(text.size()));
+                std::cerr.flush();
+                continue;
+            }
+
             MutexGuard lock(m_mutex);
             if (!lock.IsLocked())
             {

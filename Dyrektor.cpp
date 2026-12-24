@@ -5,6 +5,7 @@
 #include "MessageQueue.h"
 #include "SemaphoreSet.h"
 #include "BankIPC.h"
+#include "Logger.h"
 #include <array>
 #include <memory>
 #include <cerrno>
@@ -93,7 +94,18 @@ int main(int argc, char** argv)
        return 1;
     }
 
-    std::cout << "Jestem Dyrektor: PID: " << getpid() << std::endl;
+    if (!Logger::ResetFiles(&sender))
+    {
+        return 1;
+    }
+
+    Logger logger(semaphores, bankState.Data(), &sender);
+    if (!logger.IsValid())
+    {
+        return 1;
+    }
+
+    logger.Log(LogRole::DYREKTOR, "Start symulacji banku");
 
     SpawnProcs(sender, bankState.GetId());
 
@@ -108,7 +120,7 @@ int main(int argc, char** argv)
 
     handler.PrintErrors();
 
-    std::cout << "KONIEC" << std::endl;
+    logger.Log(LogRole::DYREKTOR, "Koniec symulacji banku");
 
     return 0;
 }

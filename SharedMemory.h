@@ -36,7 +36,7 @@ public:
             return;
         }
             
-        std::memset(m_data, 0, sizeof(T));
+        *m_data = T{};
     }
 
     SharedMemory(int shmid, IErrorReporter* sender) : m_shmid(shmid), m_sender(sender)
