@@ -225,12 +225,13 @@ void SpawnProcs(ErrorSender& sender, int shmid)
     {
         for (int i = 0; i < proc.num; ++i)
         {
+            std::string index = std::to_string(i);
             pid_t pid = fork();
             switch (pid)
             {
                 case 0:
                 {
-                    execl(proc.path.c_str(), proc.name.c_str(), stateId.c_str(), static_cast<char*>(nullptr));
+                    execl(proc.path.c_str(), proc.name.c_str(), stateId.c_str(), index.c_str(), static_cast<char*>(nullptr));
 
                     int saved_errno = errno;
 
