@@ -261,17 +261,14 @@ private:
                 ) 
         {
             bankState.Data()->biletState[ shared.myId ] = ( int )BiletomatState::CLOSING;
+            shared.myState = ( int )BiletomatState::CLOSING;
         }
 
         int curLen = bankState.Data()->biletQueueLen[ shared.myId ];
 
-        if (shared.myState == ( int )BiletomatState::CLOSING && curLen == 0)
+        if (bankState.Data()->biletState[ shared.myId ] == ( int )BiletomatState::CLOSING && curLen == 0)
         {
             bankState.Data()->biletState[ shared.myId ] = ( int )BiletomatState::SLEEPING;
-        }
-        else if (shared.myState == ( int )BiletomatState::SLEEPING)
-        {
-            bankState.Data()->biletState[ shared.myId ] = ( int )BiletomatState::OPEN;
         }
 
         return true;
