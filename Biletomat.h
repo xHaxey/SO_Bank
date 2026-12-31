@@ -138,7 +138,7 @@ public:
         {
             logLine = "[#" + std::to_string(biletId);
             logLine += "] dla PID " + std::to_string(request.clientPid);
-            logLine += "-> Powód odrzucenia: " + std::to_string(reply.rejectReason);
+            logLine += " -> Powód odrzucenia: " + std::to_string(reply.rejectReason);
 
         }
         logger.Log(LogRole::BILETOMAT, logLine);
@@ -247,28 +247,38 @@ private:
 
     bool ChangeStateLogic()
     {
-        SemLockGuard lock(sems, SEM_SHM_MUTEX);
+        bool sleeping = false;
 
-        if (!lock.IsLocked())
         {
-            return false;
+            SemLockGuard lock(sems, SEM_SHM_MUTEX);
+
+            if (!lock.IsLocked())
+            {
+                return false;
+            }
+
+            if (shared.myState == ( int )BiletomatState::OPEN &&
+                    bankState.Data()->biletState[ shared.myId ]     == ( int )BiletomatState::OPEN &&
+                    bankState.Data()->biletState[ 1 - shared.myId ] == ( int )BiletomatState::OPEN &&
+                    bankState.Data()->biletQueueLen[ shared.myId ] < bankState.Data()->config.ticketThresholdK
+                    ) 
+            {
+                bankState.Data()->biletState[ shared.myId ] = ( int )BiletomatState::CLOSING;
+                shared.myState = ( int )BiletomatState::CLOSING;
+            }
+
+            int curLen = bankState.Data()->biletQueueLen[ shared.myId ];
+
+            if (bankState.Data()->biletState[ shared.myId ] == ( int )BiletomatState::CLOSING && curLen == 0)
+            {
+                bankState.Data()->biletState[ shared.myId ] = ( int )BiletomatState::SLEEPING;
+                sleeping = true;
+            }
         }
 
-        if (shared.myState == ( int )BiletomatState::OPEN &&
-                 bankState.Data()->biletState[ shared.myId ]     == ( int )BiletomatState::OPEN &&
-                 bankState.Data()->biletState[ 1 - shared.myId ] == ( int )BiletomatState::OPEN &&
-                 bankState.Data()->biletQueueLen[ shared.myId ] < bankState.Data()->config.ticketThresholdK
-                ) 
+        if (sleeping)
         {
-            bankState.Data()->biletState[ shared.myId ] = ( int )BiletomatState::CLOSING;
-            shared.myState = ( int )BiletomatState::CLOSING;
-        }
-
-        int curLen = bankState.Data()->biletQueueLen[ shared.myId ];
-
-        if (bankState.Data()->biletState[ shared.myId ] == ( int )BiletomatState::CLOSING && curLen == 0)
-        {
-            bankState.Data()->biletState[ shared.myId ] = ( int )BiletomatState::SLEEPING;
+            logger.Log(LogRole::BILETOMAT, "Biletomat uśpiony");
         }
 
         return true;

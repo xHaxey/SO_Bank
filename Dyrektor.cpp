@@ -132,6 +132,45 @@ int main(int argc, char** argv)
 
     SpawnProcs(sender, bankState.GetId());
 
+    {
+        SemLockGuard lock(semaphores, SEM_SHM_MUTEX);
+
+        bankState.Data()->bankOpen = true;
+    }
+
+    // TEMP
+    for (int i = 0; i < 20; i++)
+    {
+        std::string bank = std::to_string(bankState.GetId());
+        switch(fork())
+        {
+            case -1: { logger.Log(LogRole::SYSTEM, "Fork się nie powiódł!"); continue; }
+            case 0: { execl("./Klient", "Klient", bank.c_str(), static_cast<char*>(nullptr)); _exit(127); }
+            default:
+            {
+            }
+        }
+    }
+
+    sleep(3);
+
+    {
+        SemLockGuard lock(semaphores, SEM_SHM_MUTEX);
+
+        bankState.Data()->bankOpen = false;
+
+        for (auto& cat : live_procs)
+        {
+            if (cat.first == "Biletomat")
+            {
+                for (auto& proc : cat.second)
+                {
+                    kill(proc, SIGUSR2);
+                }    
+            }
+        }
+    }
+
     WaitForChildren(sender);
 
     handler.Stop();

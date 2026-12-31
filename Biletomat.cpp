@@ -5,6 +5,7 @@
 #include "Logger.h"
 #include "BankIPC.h"
 #include "Biletomat.h"
+#include <csignal>
 
 int main(int argc, char* argv[])
 {
@@ -78,11 +79,17 @@ int main(int argc, char* argv[])
 
     Biletomat biletomat(state, sender, sems, queue, replyQueue, logger, myId, SEMAFOR);
 
+    struct sigaction sa{};
+    sa.sa_handler = [](int) {};
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = 0;
+    sigaction(SIGUSR2, &sa, nullptr);
+
     // PRACA BILETOMATU
 
-    logger.Log(LogRole::BILETOMAT, "Stanowisko gotowe do pracy");
-
     biletomat.Start();
+
+    logger.Log(LogRole::BILETOMAT, "Kończę pracę!");
 
     return 0;
 }
